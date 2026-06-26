@@ -436,6 +436,40 @@ function deleteDirectory($dir) {
         }
     }
 
+    function sanitizeWindowsFileName($name) {
+        if ($name === '' || basename($name) !== $name) {
+            return '';
+        }
+
+        $replacements = [
+            '<' => '＜',
+            '>' => '＞',
+            ':' => '：',
+            '"' => '＂',
+            '/' => '／',
+            '\\' => '＼',
+            '|' => '｜',
+            '?' => '？',
+            '*' => '＊',
+        ];
+
+        $sanitized = strtr($name, $replacements);
+        $sanitized = preg_replace('/[\x00-\x1F]/u', '', $sanitized);
+        $sanitized = rtrim($sanitized, ' .');
+
+        $baseName = pathinfo($sanitized, PATHINFO_FILENAME);
+        $reservedNames = ['CON', 'PRN', 'AUX', 'NUL', 'COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6', 'COM7', 'COM8', 'COM9', 'LPT1', 'LPT2', 'LPT3', 'LPT4', 'LPT5', 'LPT6', 'LPT7', 'LPT8', 'LPT9'];
+        if (in_array(strtoupper($baseName), $reservedNames, true)) {
+            $sanitized .= '＿';
+        }
+
+        return $sanitized;
+    }
+
+    function isValidWindowsFileName($name) {
+        return $name !== '' && basename($name) === $name;
+    }
+
     // Rename File
     if (isset($_GET['rename'])) {
         $renameFilePath = $_GET['rename'];
@@ -443,11 +477,19 @@ function deleteDirectory($dir) {
             echo '<h2>Rename File: ' . htmlspecialchars(basename($renameFilePath)) . '</h2>';
             if (isset($_POST['new_file_name'])) {
                 $newFileName = $_POST['new_file_name'];
-                $newFilePath = dirname($renameFilePath) . DIRECTORY_SEPARATOR . $newFileName;
-                if (rename($renameFilePath, $newFilePath)) {
-                    echo '<p style="color: lime;">File renamed successfully to: ' . htmlspecialchars($newFileName) . '</p>';
+                $safeFileName = sanitizeWindowsFileName($newFileName);
+                if ($safeFileName === '') {
+                    echo '<p style="color: red;">Invalid file name. Please enter a valid name.</p>';
                 } else {
-                    echo '<p style="color: red;">Failed to rename file.</p>';
+                    $newFilePath = dirname($renameFilePath) . DIRECTORY_SEPARATOR . $safeFileName;
+                    if (rename($renameFilePath, $newFilePath)) {
+                        echo '<p style="color: lime;">File renamed successfully to: ' . htmlspecialchars($safeFileName) . '</p>';
+                        if ($safeFileName !== $newFileName) {
+                            echo '<p style="color: orange;">The name was adjusted for Windows compatibility.</p>';
+                        }
+                    } else {
+                        echo '<p style="color: red;">Failed to rename file.</p>';
+                    }
                 }
             }
             echo '<form method="POST">';
