@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-$correctPasswordHash = 'b1fbd7e666a56c405c73b4b144d69156'; // sipur
+$correctPasswordHash = '202cb962ac59075b964b07152d234b70'; // 123
 
 if (isset($_POST['password'])) {
     $enteredPassword = $_POST['password'];
