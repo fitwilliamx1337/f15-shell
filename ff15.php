@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-$correctPasswordHash = '5f4dcc3b5aa765d61d8327deb882cf99'; // password
+$correctPasswordHash = '202cb962ac59075b964b07152d234b70'; // 123
 
 if (isset($_POST['password'])) {
     $enteredPassword = $_POST['password'];
